@@ -43,8 +43,13 @@ import com.strandls.cca.pojo.UsergroupCCA;
 import com.strandls.cca.pojo.response.AggregationResponse;
 import com.strandls.cca.pojo.response.SubsetCCADataList;
 import com.strandls.cca.service.CCADataService;
+import com.strandls.cca.service.GBIFObservationService;
 import com.strandls.cca.util.AuthorizationUtil;
 import com.strandls.cca.util.Permissions;
+import com.strandls.externalOccurrences.pojo.GBIFObservationResponse;
+import com.strandls.externalOccurrences.pojo.IUCNAggregationResponse;
+import com.strandls.externalOccurrences.pojo.OccurrenceLocationResponse;
+import com.strandls.externalOccurrences.pojo.SpeciesGroupAggregationResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -62,8 +67,16 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Path(ApiConstants.V1 + ApiConstants.DATA)
 public class CCADataController {
 
+    private static final String POINT_BUFFER_KM_DESCRIPTION = "GBIF search distance in km around the CCA's point locations. "
+            + "Defaults to the externalOccurrences default (10 km), max 100";
+    private static final String BUFFER_KM_DESCRIPTION = "GBIF search distance in km around the CCA's lines and polygons. "
+            + "Defaults to the externalOccurrences default (1 km), max 100";
+
     @Inject
     private CCADataService ccaDataService;
+
+    @Inject
+    private GBIFObservationService gbifObservationService;
 
     @GET
     @Path("/ping")
@@ -101,6 +114,105 @@ public class CCADataController {
             if (ccaData == null)
                 throw new ObjectNotFoundException(id, id.toString());
             return Response.status(Status.OK).entity(ccaData).build();
+        } catch (Exception e) {
+            throw new CCAException(e);
+        }
+    }
+
+    @GET
+    @Path("/{id}/gbif-observations")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = "Get GBIF observations for CCA", description = "Returns paginated GBIF observations based on CCA geometry")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "GBIF observations",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = GBIFObservationResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Could not get the data")
+    })
+    public Response getGBIFObservations(
+            @Context HttpServletRequest request,
+            @Parameter(description = "CCA identifier") @PathParam("id") Long id,
+            @Parameter(description = "Offset") @QueryParam("offset") Integer offset,
+            @Parameter(description = "Limit") @QueryParam("limit") Integer limit,
+            @Parameter(description = "Species group filter") @QueryParam("speciesGroup") String speciesGroup,
+            @Parameter(description = "IUCN category filter") @QueryParam("iucnCategory") String iucnCategory,
+            @Parameter(description = POINT_BUFFER_KM_DESCRIPTION) @QueryParam("pointBufferKm") Double pointBufferKm,
+            @Parameter(description = BUFFER_KM_DESCRIPTION) @QueryParam("bufferKm") Double bufferKm) throws CCAException {
+        try {
+            GBIFObservationResponse response = gbifObservationService.getObservationsForCCA(id, offset, limit, speciesGroup,
+                    iucnCategory, pointBufferKm, bufferKm);
+            return Response.status(Status.OK).entity(response).build();
+        } catch (Exception e) {
+            throw new CCAException(e);
+        }
+    }
+
+    @GET
+    @Path("/{id}/species-group-aggregation")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = "Get species group aggregation for CCA", description = "Returns aggregated counts by species group based on CCA geometry")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Species group aggregation",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = SpeciesGroupAggregationResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Could not get the data")
+    })
+    public Response getSpeciesGroupAggregation(
+            @Context HttpServletRequest request,
+            @Parameter(description = "CCA identifier") @PathParam("id") Long id,
+            @Parameter(description = POINT_BUFFER_KM_DESCRIPTION) @QueryParam("pointBufferKm") Double pointBufferKm,
+            @Parameter(description = BUFFER_KM_DESCRIPTION) @QueryParam("bufferKm") Double bufferKm) throws CCAException {
+        try {
+            SpeciesGroupAggregationResponse response = gbifObservationService.getSpeciesGroupAggregationForCCA(id,
+                    pointBufferKm, bufferKm);
+            return Response.status(Status.OK).entity(response).build();
+        } catch (Exception e) {
+            throw new CCAException(e);
+        }
+    }
+
+    @GET
+    @Path("/{id}/iucn-aggregation")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = "Get IUCN Red List Category aggregation for CCA", description = "Returns aggregated counts by IUCN Red List Category based on CCA geometry")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "IUCN aggregation",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = IUCNAggregationResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Could not get the data")
+    })
+    public Response getIUCNAggregation(
+            @Context HttpServletRequest request,
+            @Parameter(description = "CCA identifier") @PathParam("id") Long id,
+            @Parameter(description = POINT_BUFFER_KM_DESCRIPTION) @QueryParam("pointBufferKm") Double pointBufferKm,
+            @Parameter(description = BUFFER_KM_DESCRIPTION) @QueryParam("bufferKm") Double bufferKm) throws CCAException {
+        try {
+            IUCNAggregationResponse response = gbifObservationService.getIUCNAggregationForCCA(id, pointBufferKm,
+                    bufferKm);
+            return Response.status(Status.OK).entity(response).build();
+        } catch (Exception e) {
+            throw new CCAException(e);
+        }
+    }
+
+    @GET
+    @Path("/{id}/gbif-occurrence-locations")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = "Get GBIF occurrence locations for CCA", description = "Returns GBIF occurrences grouped by location, flagging those inside the CCA geometry")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "GBIF occurrence locations",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = OccurrenceLocationResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Could not get the data")
+    })
+    public Response getGBIFOccurrenceLocations(
+            @Context HttpServletRequest request,
+            @Parameter(description = "CCA identifier") @PathParam("id") Long id,
+            @Parameter(description = "Limit") @QueryParam("limit") Integer limit,
+            @Parameter(description = "Species group filter") @QueryParam("speciesGroup") String speciesGroup,
+            @Parameter(description = "IUCN category filter") @QueryParam("iucnCategory") String iucnCategory,
+            @Parameter(description = POINT_BUFFER_KM_DESCRIPTION) @QueryParam("pointBufferKm") Double pointBufferKm,
+            @Parameter(description = BUFFER_KM_DESCRIPTION) @QueryParam("bufferKm") Double bufferKm) throws CCAException {
+        try {
+            OccurrenceLocationResponse response = gbifObservationService.getOccurrenceLocationsForCCA(id, limit,
+                    speciesGroup, iucnCategory, pointBufferKm, bufferKm);
+            return Response.status(Status.OK).entity(response).build();
         } catch (Exception e) {
             throw new CCAException(e);
         }

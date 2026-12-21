@@ -225,6 +225,12 @@
       <artifactId>userGroup-client</artifactId>
       <version>0.0.21</version>
     </dependency>
+    <!-- GBIF observations are served by biodiv-externalOccurrences -->
+    <dependency>
+      <groupId>com.strandls.externalOccurrences</groupId>
+      <artifactId>externalOccurrences-client</artifactId>
+      <version>2.0.0</version>
+    </dependency>
   </dependencies>
 
   <build>

@@ -79,8 +79,14 @@ public class CCAServeletContextListener extends GuiceServletContextListener {
 
 	@Override
 	public void contextDestroyed(ServletContextEvent servletContextEvent) {
+		logger.info("Application shutting down...");
+
+		// Close MongoDB connection
 		Injector injector = (Injector) servletContextEvent.getServletContext().getAttribute(Injector.class.getName());
 		MongoClient mongoClient = injector.getInstance(MongoClient.class);
 		mongoClient.close();
+		logger.info("MongoDB connection closed");
+
+		logger.info("Application shutdown complete");
 	}
 }
